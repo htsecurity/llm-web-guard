@@ -1,0 +1,48 @@
+name: "llm-web-guard"
+description: "Defensive security checks for LLM-powered web apps. No AI calls in CI."
+author: "htsecurity"
+branding:
+  icon: "shield"
+  color: "green"
+inputs:
+  path:
+    description: "Project or file to scan"
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail at this severity: none, low, medium, high or critical"
+    required: false
+    default: "high"
+  format:
+    description: "Output format: text, json or sarif"
+    required: false
+    default: "text"
+  output:
+    description: "Optional report file path"
+    required: false
+    default: ""
+outputs:
+  report-path:
+    description: "Path to the generated report, when output is set"
+    value: ${{ steps.scan.outputs.report-path }}
+runs:
+  using: "composite"
+  steps:
+    - uses: astral-sh/setup-uv@v10.4.1
+      with:
+        python-version: "3.11"
+        enable-cache: true
+    - id: scan
+      shell: bash
+      env:
+        LWG_PATH: ${{ inputs.path }}
+        LWG_FAIL_ON: ${{ inputs.fail-on }}
+        LWG_FORMAT: ${{ inputs.format }}
+        LWG_OUTPUT: ${{ inputs.output }}
+      run: |
+        args=(scan "$LWG_PATH" --format "$LWG_FORMAT" --fail-on "$LWG_FAIL_ON")
+        if [ -n "$LWG_OUTPUT" ]; then
+          args+=(--output "$LWG_OUTPUT")
+          echo "report-path=$LWG_OUTPUT" >> "$GITHUB_OUTPUT"
+        fi
+        uv run --project "$GITHUB_ACTION_PATH" llm-web-guard "${args[@]}"

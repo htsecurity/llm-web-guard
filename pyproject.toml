@@ -1,0 +1,62 @@
+[project]
+name = "llm-web-guard"
+version = "0.1.0"
+description = "Defensive security scanner and MCP server for LLM-powered web apps"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.29.0",
+    "mcp[cli]>=2.3.0",
+    "openai>=3.62.2",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "htsecurity" }]
+keywords = [
+    "ai-security",
+    "llm",
+    "mcp",
+    "owasp",
+    "prompt-injection",
+    "security",
+    "claude",
+    "web-security",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Homepage = "https://github.com/htsecurity/llm-web-guard"
+Repository = "https://github.com/htsecurity/llm-web-guard"
+Issues = "https://github.com/htsecurity/llm-web-guard/issues"
+
+[project.scripts]
+llm-web-guard = "llm_web_guard:main"
+llm-web-guard-mcp = "llm_web_guard.server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]

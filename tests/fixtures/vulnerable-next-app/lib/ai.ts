@@ -1,0 +1,1 @@
+export const providerKey = "sk-or-v1-abcdefghijklmnopqrstuvwxyz123456";
