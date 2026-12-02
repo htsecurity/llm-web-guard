@@ -6,9 +6,9 @@
   <circle cx="122" cy="41" r="10" fill="#62C854"/>
   <text x="160" y="50" fill="#777C71" font-family="Consolas, monospace" font-size="22">llm-web-guard — zsh</text>
   <g font-family="Consolas, 'Liberation Mono', monospace" font-size="24">
-    <text x="56" y="140" fill="#C8FF3D">$ llm-web-guard scan ./app --ai-review --ai-provider ollama</text>
+    <text x="56" y="140" fill="#C8FF3D">$ llm-web-guard scan ./app --ai-review --baseline baseline.json</text>
     <text x="56" y="198" fill="#A2A59B">Scanned 18 files · 3 use AI · 12 ms</text>
-    <text x="56" y="248" fill="#F3F4EE">2 critical · 3 high · 3 medium · 1 low</text>
+    <text x="56" y="248" fill="#F3F4EE">2 critical · 4 high · 3 medium · 1 low</text>
 
     <text x="56" y="316" fill="#FF6B61">CRITICAL <tspan fill="#F3F4EE">LWG002  AI provider key exposed to the browser</tspan></text>
     <text x="56" y="360" fill="#A2A59B">         app/api/chat/route.ts:4:11</text>
@@ -17,10 +17,10 @@
     <text x="56" y="500" fill="#AE8CFF">         AI (ollama/qwen2.5:14b): confirmed (100%)</text>
     <text x="56" y="542" fill="#AE8CFF">         The API key is exposed in client-side code.</text>
 
-    <text x="56" y="610" fill="#FF9D66">HIGH     <tspan fill="#F3F4EE">LWG005  User input in a system prompt</tspan></text>
-    <text x="56" y="654" fill="#A2A59B">         Keep system instructions static.</text>
+    <text x="56" y="610" fill="#FF9D66">HIGH     <tspan fill="#F3F4EE">LWG011  Model output reaches a code execution sink</tspan></text>
+    <text x="56" y="654" fill="#A2A59B">         Never execute model output. Parse it as data.</text>
 
-    <text x="56" y="728" fill="#FF9D66">HIGH     <tspan fill="#F3F4EE">LWG006  Model output rendered as HTML</tspan></text>
-    <text x="56" y="772" fill="#A2A59B">         Sanitize or render as text.</text>
+    <text x="56" y="728" fill="#FF9D66">HIGH     <tspan fill="#F3F4EE">LWG013  AI tool exposes command execution</tspan></text>
+    <text x="56" y="772" fill="#A2A59B">         Suppressed 12 findings: 2 inline, 10 from baseline.</text>
   </g>
 </svg>
