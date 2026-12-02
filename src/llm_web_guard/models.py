@@ -53,6 +53,24 @@ class Report(BaseModel):
     findings: list[Finding]
     duration_ms: int
     ai_reviewed: int = 0
+    suppressed: int = 0
+    baseline_suppressed: int = 0
+
+    @property
+    def ai_prompt_tokens(self) -> int:
+        return sum(
+            finding.ai_review.prompt_tokens
+            for finding in self.findings
+            if finding.ai_review
+        )
+
+    @property
+    def ai_completion_tokens(self) -> int:
+        return sum(
+            finding.ai_review.completion_tokens
+            for finding in self.findings
+            if finding.ai_review
+        )
 
     @property
     def summary(self) -> dict[str, int]:

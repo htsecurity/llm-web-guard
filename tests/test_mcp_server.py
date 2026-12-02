@@ -34,4 +34,4 @@ async def test_stdio_server_lists_tools_and_scans() -> None:
 
         rules = await client.call_tool("rules", {})
         assert rules.structured_content is not None
-        assert len(rules.structured_content["rules"]) == 9
+        assert len(rules.structured_content["rules"]) == 13

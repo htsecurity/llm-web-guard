@@ -13,6 +13,10 @@ cp .env.example .env   # optional, only for AI review
 uv run llm-web-guard scan .
 uv run llm-web-guard scan tests/fixtures/vulnerable-next-app
 uv run llm-web-guard scan --format json .
+uv run llm-web-guard scan --format markdown .
+uv run llm-web-guard baseline .
+uv run llm-web-guard scan --baseline .llm-web-guard-baseline.json
+uv run llm-web-guard scan --ai-review --ai-budget 4000
 uv run llm-web-guard models --provider ollama
 ```
 

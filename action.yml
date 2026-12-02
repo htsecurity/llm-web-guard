@@ -14,11 +14,19 @@ inputs:
     required: false
     default: "high"
   format:
-    description: "Output format: text, json or sarif"
+    description: "Output format: text, json, sarif or markdown"
     required: false
     default: "text"
   output:
     description: "Optional report file path"
+    required: false
+    default: ""
+  baseline:
+    description: "Optional baseline file so only new findings fail"
+    required: false
+    default: ""
+  config:
+    description: "Optional path to llm-web-guard.toml"
     required: false
     default: ""
 outputs:
@@ -39,10 +47,18 @@ runs:
         LWG_FAIL_ON: ${{ inputs.fail-on }}
         LWG_FORMAT: ${{ inputs.format }}
         LWG_OUTPUT: ${{ inputs.output }}
+        LWG_BASELINE: ${{ inputs.baseline }}
+        LWG_CONFIG: ${{ inputs.config }}
       run: |
         args=(scan "$LWG_PATH" --format "$LWG_FORMAT" --fail-on "$LWG_FAIL_ON")
         if [ -n "$LWG_OUTPUT" ]; then
           args+=(--output "$LWG_OUTPUT")
           echo "report-path=$LWG_OUTPUT" >> "$GITHUB_OUTPUT"
+        fi
+        if [ -n "$LWG_BASELINE" ]; then
+          args+=(--baseline "$LWG_BASELINE")
+        fi
+        if [ -n "$LWG_CONFIG" ]; then
+          args+=(--config "$LWG_CONFIG")
         fi
         uv run --project "$GITHUB_ACTION_PATH" llm-web-guard "${args[@]}"

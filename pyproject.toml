@@ -1,6 +1,6 @@
 [project]
 name = "llm-web-guard"
-version = "0.1.0"
+version = "0.2.0"
 description = "Defensive security scanner and MCP server for LLM-powered web apps"
 readme = "README.md"
 requires-python = ">=3.11"

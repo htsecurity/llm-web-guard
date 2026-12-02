@@ -9,8 +9,10 @@ from dotenv import load_dotenv
 
 from ._version import __version__
 from .ai import AIError, list_models, review_report
+from .baseline import apply_baseline, load_baseline, write_baseline
+from .config import load_config
 from .models import Report
-from .render import render_json, render_sarif, render_text, use_color
+from .render import render_json, render_markdown, render_sarif, render_text, use_color
 from .rules import RULES
 from .scanner import scan_project
 
@@ -35,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("path", nargs="?", default=".", help="project path")
     scan.add_argument(
         "--format",
-        choices=("text", "json", "sarif"),
+        choices=("text", "json", "sarif", "markdown"),
         default="text",
         help="output format (default: text)",
     )
@@ -43,8 +45,20 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--fail-on",
         choices=("none", "low", "medium", "high", "critical"),
-        default="high",
-        help="exit 1 at this severity or above (default: high)",
+        default=None,
+        help="exit 1 at this severity or above (default: config or high)",
+    )
+    scan.add_argument("--config", help="path to llm-web-guard.toml")
+    scan.add_argument(
+        "--baseline",
+        help="suppress findings recorded in a baseline file",
+    )
+    scan.add_argument(
+        "--disable",
+        action="append",
+        default=[],
+        metavar="RULE",
+        help="disable a rule for this run; repeat as needed",
     )
     scan.add_argument(
         "--ai-review",
@@ -54,16 +68,23 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--ai-provider",
         choices=("auto", "ollama", "openrouter"),
-        default="auto",
-        help="AI provider for --ai-review (default: auto, local Ollama first)",
+        default=None,
+        help="AI provider for --ai-review (default: config or auto)",
     )
     scan.add_argument("--model", help="model ID for --ai-review")
     scan.add_argument(
         "--ai-max",
         type=int,
-        default=3,
+        default=None,
         metavar="N",
-        help="maximum findings to send to the model (default: 3)",
+        help="maximum findings to send to the model (default: config or 3)",
+    )
+    scan.add_argument(
+        "--ai-budget",
+        type=int,
+        default=None,
+        metavar="TOKENS",
+        help="stop AI review after this many tokens (0 = unlimited)",
     )
 
     models = subparsers.add_parser("models", help="list available AI models")
@@ -74,6 +95,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser("rules", help="list deterministic checks")
+
+    baseline = subparsers.add_parser(
+        "baseline",
+        help="record current findings so CI only fails on new ones",
+    )
+    baseline.add_argument("path", nargs="?", default=".", help="project path")
+    baseline.add_argument("--config", help="path to llm-web-guard.toml")
+    baseline.add_argument(
+        "--output",
+        type=Path,
+        help="baseline path (default: .llm-web-guard-baseline.json in the project)",
+    )
     return parser
 
 
@@ -84,6 +117,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "scan",
         "models",
         "rules",
+        "baseline",
         "-h",
         "--help",
         "--version",
@@ -98,6 +132,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "models":
         return _print_models(args.provider)
+    if args.command == "baseline":
+        return _run_baseline(args)
     if args.command != "scan":
         parser.print_help()
         return 0
@@ -106,12 +142,33 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_scan(args: argparse.Namespace) -> int:
-    if not 1 <= args.ai_max <= 20:
+    root = _root_for(args.path)
+    try:
+        config = load_config(root, args.config)
+    except ValueError as error:
+        print(f"llm-web-guard: {error}", file=sys.stderr)
+        return 2
+
+    if args.disable:
+        config = config.model_copy(update={"disable": [*config.disable, *args.disable]})
+
+    ai_max = args.ai_max if args.ai_max is not None else config.ai_max
+    ai_budget = args.ai_budget if args.ai_budget is not None else config.ai_budget
+    ai_provider = args.ai_provider or config.ai_provider
+    ai_model = args.model or config.ai_model
+    fail_on = args.fail_on or config.fail_on
+    if not 1 <= ai_max <= 20:
         print("llm-web-guard: --ai-max must be between 1 and 20", file=sys.stderr)
+        return 2
+    if ai_budget < 0:
+        print("llm-web-guard: --ai-budget must be 0 or greater", file=sys.stderr)
         return 2
 
     try:
-        report = scan_project(args.path)
+        report = scan_project(args.path, config=config)
+        baseline_path = _baseline_path(root, args.baseline or config.baseline)
+        if baseline_path:
+            apply_baseline(report, load_baseline(baseline_path))
     except ValueError as error:
         print(f"llm-web-guard: {error}", file=sys.stderr)
         return 2
@@ -121,9 +178,10 @@ def _run_scan(args: argparse.Namespace) -> int:
         try:
             report, ai_errors = review_report(
                 report,
-                provider=args.ai_provider,
-                model=args.model,
-                max_findings=args.ai_max,
+                provider=ai_provider,
+                model=ai_model,
+                max_findings=ai_max,
+                token_budget=ai_budget,
             )
         except AIError as error:
             print(f"llm-web-guard: AI review failed: {error}", file=sys.stderr)
@@ -133,6 +191,8 @@ def _run_scan(args: argparse.Namespace) -> int:
         output = render_json(report)
     elif args.format == "sarif":
         output = render_sarif(report)
+    elif args.format == "markdown":
+        output = render_markdown(report)
     else:
         output = render_text(report, color=use_color() and not args.output)
 
@@ -145,9 +205,38 @@ def _run_scan(args: argparse.Namespace) -> int:
     for error in ai_errors:
         print(f"AI review skipped: {error}", file=sys.stderr)
 
-    if args.fail_on != "none" and report.has_at_least(args.fail_on):
+    if fail_on != "none" and report.has_at_least(fail_on):
         return 1
     return 0
+
+
+def _run_baseline(args: argparse.Namespace) -> int:
+    root = _root_for(args.path)
+    try:
+        config = load_config(root, args.config)
+        report = scan_project(args.path, config=config)
+        output = args.output or root / ".llm-web-guard-baseline.json"
+        write_baseline(report, output)
+    except (OSError, ValueError) as error:
+        print(f"llm-web-guard: {error}", file=sys.stderr)
+        return 2
+    print(
+        f"Recorded {len(report.findings)} finding(s) in {output}. "
+        "Future scans will only report new issues."
+    )
+    return 0
+
+
+def _root_for(path: str) -> Path:
+    target = Path(path).expanduser().resolve()
+    return target.parent if target.is_file() else target
+
+
+def _baseline_path(root: Path, value: str | None) -> Path | None:
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else root / path
 
 
 def _print_models(provider: str) -> int:

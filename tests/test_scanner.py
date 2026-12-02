@@ -45,7 +45,7 @@ def test_sarif_has_rules_and_results() -> None:
     run = payload["runs"][0]
     assert payload["version"] == "2.1.0"
     assert run["tool"]["driver"]["name"] == "llm-web-guard"
-    assert len(run["tool"]["driver"]["rules"]) == 9
+    assert len(run["tool"]["driver"]["rules"]) == 13
     assert run["results"]
     assert all(
         result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]

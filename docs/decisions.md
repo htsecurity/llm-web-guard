@@ -11,3 +11,10 @@
   prove a route is unprotected when controls live in custom middleware.
 - 2026-12-02: Expose both a CLI and an MCP stdio server so the same checks work
   in CI and inside Claude, Cursor and other assistants.
+- 2026-12-03: Add baseline and inline suppressions so teams can adopt the
+  scanner without fixing every historical finding first.
+- 2026-12-03: Keep new sink checks tied to the actual argument of the dangerous
+  call. A nearby word like "response" is not enough; this removed false
+  positives in our own HTTP client.
+- 2026-12-03: Add config files and an AI token budget so CI behavior and cost
+  are explicit instead of hidden in command lines.

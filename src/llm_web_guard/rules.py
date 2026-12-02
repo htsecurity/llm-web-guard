@@ -4,6 +4,7 @@ from .models import Rule
 
 OWASP_LLM = "https://genai.owasp.org/llm-top-10/"
 OWASP_LLM01 = "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+OWASP_LLM03 = "https://genai.owasp.org/llmrisk/llm03-excessive-agency/"
 OWASP_LLM06 = "https://genai.owasp.org/llmrisk/llm06-unbounded-consumption/"
 OWASP_LLM10 = "https://genai.owasp.org/llmrisk/llm10-improper-output-handling/"
 OWASP_HEADERS = (
@@ -140,6 +141,66 @@ RULES: dict[str, Rule] = {
             ),
             references=[OWASP_HEADERS],
         ),
+        Rule(
+            id="LWG010",
+            title="AI route accepts an unbounded request body",
+            severity="medium",
+            category="LLM06 · Unbounded consumption",
+            description=(
+                "An AI route reads the request body without an obvious size limit "
+                "before sending content to a model."
+            ),
+            recommendation=(
+                "Validate the body with a schema and cap text length, file size and "
+                "request duration before the model call."
+            ),
+            references=[OWASP_LLM06],
+        ),
+        Rule(
+            id="LWG011",
+            title="Model output reaches a code execution sink",
+            severity="high",
+            category="LLM10 · Improper output handling",
+            description=(
+                "A value that looks like model output is passed to eval, exec, "
+                "Function, a shell or a subprocess."
+            ),
+            recommendation=(
+                "Never execute model output. Parse it as data, validate it against "
+                "a strict schema and use an allowlist of operations."
+            ),
+            references=[OWASP_LLM10],
+        ),
+        Rule(
+            id="LWG012",
+            title="Model output is used as a request target",
+            severity="high",
+            category="LLM10 · Improper output handling",
+            description=(
+                "A value that looks like model output is used as a URL for an "
+                "HTTP request."
+            ),
+            recommendation=(
+                "Do not let the model choose arbitrary destinations. Resolve the "
+                "target from a server-side allowlist."
+            ),
+            references=[OWASP_LLM10],
+        ),
+        Rule(
+            id="LWG013",
+            title="AI tool exposes command or query execution",
+            severity="high",
+            category="LLM03 · Excessive agency",
+            description=(
+                "A tool/function declared for the model appears to run shell "
+                "commands or database queries."
+            ),
+            recommendation=(
+                "Remove broad execution tools. Expose narrow, parameterized "
+                "operations with authorization and human approval for side effects."
+            ),
+            references=[OWASP_LLM03],
+        ),
     ]
 }
 
@@ -199,6 +260,41 @@ AI_OUTPUT_NAME_PATTERN = (
 CORS_WILDCARD_PATTERN = (
     r"(?:Access-Control-Allow-Origin[\"']?\s*[:,]\s*[\"']\*|"
     r"origin\s*:\s*[\"']\*[\"'])"
+)
+
+REQUEST_BODY_PATTERN = (
+    r"(?:await\s+)?(?:request|req)\.(?:json\s*\(|get_json\s*\(|get_data\s*\(|body\b)"
+)
+
+REQUEST_LIMIT_PATTERN = (
+    r"(?:slice\s*\(|maxLength|max_length|content-length|Content-Length|"
+    r"z\.string\(\)\.max|max_items|max_size|max_bytes)"
+)
+
+DANGEROUS_SINK_PATTERN = (
+    r"\b(?:eval|exec|execSync|spawn|os\.system|subprocess\.(?:run|Popen|call)|"
+    r"new\s+Function)\s*\(\s*"
+    r"(?P<target>[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)"
+)
+
+URL_SINK_PATTERN = (
+    r"\b(?:fetch|axios\.(?:get|post|request)|requests\.(?:get|post|request)|"
+    r"httpx\.(?:get|post|request)|urlopen)\s*\(\s*"
+    r"(?P<target>[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)"
+)
+
+AI_OUTPUT_TARGET_PATTERN = (
+    r"^(?:(?:ai|llm|gpt|AI|LLM|GPT)(?:[A-Z_.]|$)|"
+    r"(?i:output|completion|response|answer|message|chat|generated)"
+    r"(?:[A-Z_.]|$))"
+)
+
+TOOL_DEFINITION_PATTERN = r"\b(?:tools|functions)\s*[:=]\s*\["
+
+TOOL_DANGEROUS_NAME_PATTERN = (
+    r"(?:name\s*[:=]\s*[\"'](?:run|execute|shell|bash|terminal|sql|query|"
+    r"database|command)[^\"']*[\"']|"
+    r"def\s+(?:run_command|execute_sql|run_shell|shell_command))"
 )
 
 SKIP_DIRECTORIES = {

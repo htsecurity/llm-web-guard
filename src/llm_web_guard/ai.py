@@ -291,6 +291,7 @@ def review_report(
     provider: str = "auto",
     model: str | None = None,
     max_findings: int = 3,
+    token_budget: int = 0,
 ) -> tuple[Report, list[str]]:
     severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
     candidates = sorted(
@@ -302,7 +303,14 @@ def review_report(
     )[:max_findings]
 
     errors: list[str] = []
+    spent_tokens = 0
     for finding in candidates:
+        if token_budget and spent_tokens >= token_budget:
+            errors.append(
+                f"AI token budget reached ({token_budget}); remaining findings "
+                "were not reviewed."
+            )
+            break
         try:
             context = context_for_finding(report.root, finding)
             finding.ai_review = review_finding(
@@ -310,6 +318,9 @@ def review_report(
                 context,
                 provider=provider,
                 model=model,
+            )
+            spent_tokens += (
+                finding.ai_review.prompt_tokens + finding.ai_review.completion_tokens
             )
         except AIError as error:
             errors.append(

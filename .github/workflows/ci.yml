@@ -54,3 +54,20 @@ jobs:
           assert any(item["ruleId"] == "LWG005" for item in results)
           print(f"Verified {len(results)} SARIF findings")
           PY
+      - name: Create a baseline
+        run: uv run --project . llm-web-guard baseline tests/fixtures/vulnerable-next-app --output /tmp/lwg-baseline.json
+      - name: Baseline suppresses historical findings
+        uses: ./
+        with:
+          path: tests/fixtures/vulnerable-next-app
+          baseline: /tmp/lwg-baseline.json
+          fail-on: critical
+      - name: Markdown report
+        uses: ./
+        with:
+          path: tests/fixtures/agent-risk-app
+          fail-on: none
+          format: markdown
+          output: llm-web-guard.md
+      - name: Verify Markdown
+        run: grep -q "LWG013" llm-web-guard.md && echo "Markdown report contains LWG013"

@@ -35,9 +35,14 @@ your application and never executes project code.
 | LWG007 | Medium | AI API routes with no obvious authentication check. |
 | LWG008 | Medium | AI API routes with no obvious rate limit, quota or credit check. |
 | LWG009 | High | Wildcard CORS on an AI endpoint. |
+| LWG010 | Medium | AI routes that read a request body with no obvious size/schema limit. |
+| LWG011 | High | Model output passed to `eval`, `exec`, `Function`, a shell or a subprocess. |
+| LWG012 | High | Model output used as the destination of an HTTP request. |
+| LWG013 | High | AI tool definitions that expose shell commands or database queries. |
 
-Checks are deterministic and run locally. LWG007 and LWG008 are explicitly
-heuristic: they tell you to review, not that a vulnerability is proven.
+Checks are deterministic and run locally. LWG007, LWG008, LWG010 and LWG013 are
+explicitly heuristic: they tell you to review, not that a vulnerability is
+proven.
 
 ## Install
 
@@ -70,9 +75,52 @@ llm-web-guard scan --format sarif --output llm-web-guard.sarif
 llm-web-guard scan --fail-on critical
 llm-web-guard scan --fail-on none
 
+# Markdown for PR comments, JSON for automation
+llm-web-guard scan --format markdown
+
+# Record current findings, then fail only on new ones
+llm-web-guard baseline .
+llm-web-guard scan --baseline .llm-web-guard-baseline.json
+
+# Disable a rule for one run
+llm-web-guard scan --disable LWG004
+
 # See available local and hosted models
 llm-web-guard models
 ```
+
+### Configuration
+
+Put defaults in `llm-web-guard.toml` or `[tool.llm-web-guard]` in
+`pyproject.toml`:
+
+```toml
+fail_on = "high"
+disable = ["LWG004"]
+exclude = ["generated", "tests/fixtures"]
+baseline = ".llm-web-guard-baseline.json"
+ai_provider = "ollama"
+ai_model = "qwen2.5:14b"
+ai_max = 3
+ai_budget = 4000
+```
+
+CLI flags override the file. `exclude` accepts glob patterns. `ai_budget` stops
+AI review after the given number of prompt + completion tokens; `0` means no
+limit.
+
+### Suppressions
+
+Suppress a reviewed false positive on one line or the next line:
+
+```ts
+const key = process.env.OPENAI_API_KEY; // llm-web-guard-disable-line LWG001
+// llm-web-guard-disable-next-line LWG005
+const prompt = systemPrompt + userText;
+```
+
+Use `llm-web-guard-disable-line ALL` for every rule. Suppressions are counted in
+the report rather than hidden.
 
 Exit codes:
 
@@ -106,6 +154,8 @@ What happens:
 4. The model must return structured JSON with a verdict, confidence, rationale,
    remediation and an optional patch hint.
 5. Results are cached by input hash. `--ai-max` defaults to 3 and is capped at 20.
+6. `--ai-budget TOKENS` stops the review when prompt + completion tokens reach
+   the budget. The run reports how many tokens were used.
 
 Example with a local model:
 
@@ -177,16 +227,25 @@ Then ask:
 The action is deterministic and makes no AI calls in CI:
 
 ```yaml
-- uses: htsecurity/llm-web-guard@v0.1.0
+- uses: htsecurity/llm-web-guard@v0.2.0
   with:
     path: .
     fail-on: high
 ```
 
+Only fail on findings that are not in the baseline:
+
+```yaml
+- uses: htsecurity/llm-web-guard@v0.2.0
+  with:
+    path: .
+    baseline: .llm-web-guard-baseline.json
+```
+
 SARIF output for GitHub code scanning:
 
 ```yaml
-- uses: htsecurity/llm-web-guard@v0.1.0
+- uses: htsecurity/llm-web-guard@v0.2.0
   id: llm-security
   with:
     path: .
@@ -229,9 +288,9 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-The test suite includes a deliberately vulnerable Next.js fixture, a safe
-fixture, SARIF validation, an MCP stdio client test and mocked AI responses.
-CI runs on Python 3.11 and 3.13.
+The test suite includes deliberately vulnerable Next.js and agent fixtures, a
+safe fixture, baseline/config/suppression tests, SARIF validation, an MCP stdio
+client test and mocked AI responses. CI runs on Python 3.11 and 3.13.
 
 ## License
 

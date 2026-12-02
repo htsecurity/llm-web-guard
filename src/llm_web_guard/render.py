@@ -23,6 +23,8 @@ SEVERITY_COLORS = {
 def report_to_dict(report: Report) -> dict[str, Any]:
     data = report.model_dump(mode="json")
     data["summary"] = report.summary
+    data["ai_prompt_tokens"] = report.ai_prompt_tokens
+    data["ai_completion_tokens"] = report.ai_completion_tokens
     return data
 
 
@@ -54,6 +56,7 @@ def render_text(report: Report, *, color: bool | None = None) -> str:
         lines.append(
             "No findings in the checks that ran. This is not a full security audit."
         )
+        _append_run_notes(lines, report)
         return "\n".join(lines)
 
     summary = report.summary
@@ -89,11 +92,80 @@ def render_text(report: Report, *, color: bool | None = None) -> str:
             )
         lines.append("")
 
+    _append_run_notes(lines, report)
+    return "\n".join(lines)
+
+
+def _append_run_notes(lines: list[str], report: Report) -> None:
     if report.ai_reviewed:
         lines.append(
             f"AI reviewed {report.ai_reviewed} finding"
-            f"{'s' if report.ai_reviewed != 1 else ''}."
+            f"{'s' if report.ai_reviewed != 1 else ''} · "
+            f"{report.ai_prompt_tokens} prompt + "
+            f"{report.ai_completion_tokens} completion tokens."
         )
+    if report.suppressed or report.baseline_suppressed:
+        lines.append(
+            f"Suppressed {report.suppressed + report.baseline_suppressed} "
+            f"finding(s): {report.suppressed} inline, "
+            f"{report.baseline_suppressed} from baseline."
+        )
+        lines.append("")
+    if lines and lines[-1] == "":
+        lines.pop()
+
+
+def render_markdown(report: Report) -> str:
+    summary = report.summary
+    lines = [
+        "## llm-web-guard",
+        "",
+        (
+            f"**{len(report.findings)} finding(s)** · "
+            f"{summary['critical']} critical · {summary['high']} high · "
+            f"{summary['medium']} medium · {summary['low']} low"
+        ),
+        "",
+    ]
+    if report.suppressed or report.baseline_suppressed:
+        lines.append(
+            f"_{report.suppressed + report.baseline_suppressed} finding(s) "
+            f"suppressed ({report.suppressed} inline, "
+            f"{report.baseline_suppressed} baseline)._"
+        )
+        lines.append("")
+
+    if not report.findings:
+        lines.append("No findings in the checks that ran.")
+        return "\n".join(lines)
+
+    lines.extend(
+        [
+            "| Severity | Rule | Location | Finding |",
+            "| --- | --- | --- | --- |",
+        ]
+    )
+    for finding in sorted(
+        report.findings,
+        key=lambda item: (
+            SEVERITY_ORDER[item.severity],
+            item.path,
+            item.line,
+        ),
+    ):
+        location = f"`{finding.path}:{finding.line}`"
+        evidence = finding.evidence.replace("|", "\\|").replace("\n", " ")
+        lines.append(
+            f"| {finding.severity.upper()} | {finding.rule_id} | "
+            f"{location} | {evidence} |"
+        )
+        if finding.ai_review:
+            review = finding.ai_review
+            rationale = review.rationale.replace("|", "\\|").replace("\n", " ")
+            lines.append(
+                f"| AI review | {review.provider}/{review.model} | "
+                f"{review.verdict} ({review.confidence:.0%}) | {rationale} |"
+            )
     return "\n".join(lines)
 
 
